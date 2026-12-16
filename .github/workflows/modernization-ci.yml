@@ -205,12 +205,12 @@ jobs:
 
       - name: Build Linux CPU test targets and asset cooker
         working-directory: sources
-       shell: bash
-       run: |
-         set -o pipefail
-         mkdir -p ../build/ci-artifacts
-         cmake --build --preset "linux-x64-${{ matrix.config }}-cpu-tests" --parallel 2>&1 | \
-           tee "../build/ci-artifacts/build-linux-${{ matrix.config }}-cpu.log"
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p ../build/ci-artifacts
+          cmake --build --preset "linux-x64-${{ matrix.config }}-cpu-tests" --parallel 2>&1 | \
+            tee "../build/ci-artifacts/build-linux-${{ matrix.config }}-cpu.log"
 
       - name: Run Linux CPU CTest suite
         working-directory: sources
@@ -241,7 +241,7 @@ jobs:
     container:
       image: fedora:latest
     steps:
-        - name: Install Linux Vulkan, Wayland, Xvfb, build packages and .NET 11 SDK
+      - name: Install Linux Vulkan, Wayland, Xvfb, build packages and .NET 11 SDK
         run: |
           dnf install -y --setopt=install_weak_deps=False \
             git python3 gcc-c++ cmake ninja-build lua-devel boost-devel \
