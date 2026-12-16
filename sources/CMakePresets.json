@@ -154,6 +154,7 @@
         "xray_fs_vfs_pal2_contract",
         "xray_vfs_legacy_decode",
         "xray_editor_host_abi_contract",
+        "xray_avalonia_headless_tests",
         "xray_ogg_vorbis_contract",
         "xray_dependency_single_source_contract",
         "xray_math_and_binary_config_contract",
