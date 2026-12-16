@@ -205,10 +205,12 @@ jobs:
 
       - name: Build Linux CPU test targets and asset cooker
         working-directory: sources
-        run: |
-          mkdir -p ../build/ci-artifacts
-          cmake --build --preset "linux-x64-${{ matrix.config }}-cpu-tests" --parallel 2>&1 | \
-            tee "../build/ci-artifacts/build-linux-${{ matrix.config }}-cpu.log"
+       shell: bash
+       run: |
+         set -o pipefail
+         mkdir -p ../build/ci-artifacts
+         cmake --build --preset "linux-x64-${{ matrix.config }}-cpu-tests" --parallel 2>&1 | \
+           tee "../build/ci-artifacts/build-linux-${{ matrix.config }}-cpu.log"
 
       - name: Run Linux CPU CTest suite
         working-directory: sources
@@ -239,7 +241,7 @@ jobs:
     container:
       image: fedora:latest
     steps:
-      - name: Install Linux Vulkan, Wayland, Xvfb and build packages
+        - name: Install Linux Vulkan, Wayland, Xvfb, build packages and .NET 11 SDK
         run: |
           dnf install -y --setopt=install_weak_deps=False \
             git python3 gcc-c++ cmake ninja-build lua-devel boost-devel \
@@ -247,7 +249,17 @@ jobs:
             vulkan-headers vulkan-loader-devel libogg-devel libvorbis-devel \
             asio-devel pkgconf-pkg-config wayland-devel libxkbcommon-devel \
             libX11-devel libXext-devel mesa-vulkan-drivers \
-            vulkan-validation-layers weston xorg-x11-server-Xvfb binutils
+            vulkan-validation-layers weston xorg-x11-server-Xvfb binutils \
+            curl tar gzip ca-certificates
+          if dnf install -y dotnet-sdk-11.0; then
+            echo "DOTNET_ROOT=/usr/lib64/dotnet" >> "$GITHUB_ENV"
+          else
+            curl -fsSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh
+            bash /tmp/dotnet-install.sh --channel 11.0 --quality daily --install-dir /usr/local/dotnet
+            ln -sf /usr/local/dotnet/dotnet /usr/local/bin/dotnet
+            echo "DOTNET_ROOT=/usr/local/dotnet" >> "$GITHUB_ENV"
+            echo "/usr/local/dotnet" >> "$GITHUB_PATH"
+          fi
 
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -263,22 +275,27 @@ jobs:
 
       - name: Run Vulkan contracts under headless Weston (Wayland + Lavapipe)
         working-directory: .
+        shell: bash
         run: |
-          export XDG_RUNTIME_DIR="/tmp/xdg-runtime-ci"
-          mkdir -p "$XDG_RUNTIME_DIR"
-          chmod 700 "$XDG_RUNTIME_DIR"
-          weston --backend=headless --socket=wayland-ci --idle-time=0 &
-          WESTON_PID=$!
-          trap 'kill "$WESTON_PID" 2>/dev/null || true' EXIT
-          for _ in $(seq 1 30); do
-            [[ -S "$XDG_RUNTIME_DIR/wayland-ci" ]] && break
-            sleep 0.2
-          done
-          export WAYLAND_DISPLAY=wayland-ci
-          export SDL_VIDEODRIVER=wayland
-          export VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.x86_64.json
-          ./build/presets/linux-x64-release/binaries/xray_vulkan_sdl3_surface_contract
-          ./build/presets/linux-x64-release/binaries/xray_vulkan_sync2_dynamic_rendering_contract
+            export XDG_RUNTIME_DIR="/tmp/xdg-runtime-ci"
+            mkdir -p "$XDG_RUNTIME_DIR"
+            chmod 700 "$XDG_RUNTIME_DIR"
+            weston --backend=headless --socket=wayland-ci --idle-time=0 &
+            WESTON_PID=$!
+            trap 'kill "$WESTON_PID" 2>/dev/null || true' EXIT
+            for _ in $(seq 1 30); do
+                [[ -S "$XDG_RUNTIME_DIR/wayland-ci" ]] && break
+                sleep 0.2
+            done
+            if [[ ! -S "$XDG_RUNTIME_DIR/wayland-ci" ]]; then
+                echo "Weston failed to create socket $XDG_RUNTIME_DIR/wayland-ci" >&2
+                exit 1
+            fi
+            export WAYLAND_DISPLAY=wayland-ci
+            export SDL_VIDEODRIVER=wayland
+            export VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.x86_64.json
+            ./build/presets/linux-x64-release/binaries/xray_vulkan_sdl3_surface_contract
+            ./build/presets/linux-x64-release/binaries/xray_vulkan_sync2_dynamic_rendering_contract
 
       - name: Run Vulkan contracts under Xvfb (X11 + Lavapipe)
         run: |
