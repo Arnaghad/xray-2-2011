@@ -5,6 +5,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      run_self_hosted:
+        description: 'Run Full Engine & SDK Package on self-hosted xray-dcc runner'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -99,7 +104,7 @@ jobs:
   full-sdk-self-hosted:
     name: Full Engine & SDK Package (${{ matrix.config }})
     runs-on: [self-hosted, xray-dcc]
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name == 'workflow_dispatch' && inputs.run_self_hosted
     strategy:
       fail-fast: false
       matrix:
